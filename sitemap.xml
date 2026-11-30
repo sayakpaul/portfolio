@@ -2,146 +2,146 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://sayak.dev/blog.html</loc>
-    <lastmod>2026-11-21T06:12:40.052Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.670Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/pages/education.html</loc>
-    <lastmod>2026-11-21T06:12:40.053Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.670Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/pages/xyz.html</loc>
-    <lastmod>2026-11-21T06:12:40.053Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.670Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/pages/research.html</loc>
-    <lastmod>2026-11-21T06:12:40.053Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.670Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/pages/about.html</loc>
-    <lastmod>2026-11-21T06:12:40.052Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.670Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/install-opencv-m1.html</loc>
-    <lastmod>2026-11-21T06:12:40.067Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.685Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/variable-length-sequences-in-tensorflow-part-2.html</loc>
-    <lastmod>2026-11-21T06:12:40.098Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.725Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/improving-dataflow-pipelines-for-text-data-processing.html</loc>
-    <lastmod>2026-11-21T06:12:40.085Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.708Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/better-hardware-provisioning-for-ml-experiments.html</loc>
-    <lastmod>2026-11-21T06:12:40.070Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.689Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/sharing-work.html</loc>
-    <lastmod>2026-11-21T06:12:40.054Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.671Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/building-an-efficient-machine-learning-api.html</loc>
-    <lastmod>2026-11-21T06:12:40.072Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.691Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/2020-04-13-embedding-image-preprocessing-functions.html</loc>
-    <lastmod>2026-11-21T06:12:40.054Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.671Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/mobiledet-optimization.html</loc>
-    <lastmod>2026-11-21T06:12:40.067Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.685Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/variable-length-sequences-in-tensorflow-part-3.html</loc>
-    <lastmod>2026-11-21T06:12:40.098Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.725Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/strix-halo.html</loc>
-    <lastmod>2026-11-21T06:12:40.098Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.724Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/optimizing-text-detectors.html</loc>
-    <lastmod>2026-11-21T06:12:40.067Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.685Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/kv-flow.html</loc>
-    <lastmod>2026-11-21T06:12:40.086Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.709Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/variable-length-sequences-in-tensorflow-part-1.html</loc>
-    <lastmod>2026-11-21T06:12:40.098Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.724Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/distributed-training.html</loc>
-    <lastmod>2026-11-21T06:12:40.067Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.685Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/2020-08-02-favorite-recipes-vision.html</loc>
-    <lastmod>2026-11-21T06:12:40.067Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.685Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/tftrt-optimization.html</loc>
-    <lastmod>2026-11-21T06:12:40.067Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.685Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/streamlined-releases.html</loc>
-    <lastmod>2026-11-21T06:12:40.098Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.724Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/convnext-tfhub.html</loc>
-    <lastmod>2026-11-21T06:12:40.068Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.685Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/attn-diffusion.html</loc>
-    <lastmod>2026-11-21T06:12:40.068Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.686Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/flow-optim.html</loc>
-    <lastmod>2026-11-21T06:12:40.084Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.708Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/ml-practice.html</loc>
-    <lastmod>2026-11-21T06:12:40.068Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.686Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/others.html</loc>
-    <lastmod>2026-11-21T06:12:40.088Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.713Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/augmentation-recipes.html</loc>
-    <lastmod>2026-11-21T06:12:40.066Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.683Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/quarto-migration.html</loc>
-    <lastmod>2026-11-21T06:12:40.095Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.720Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/gsoc-faqs.html</loc>
-    <lastmod>2026-11-21T06:12:40.068Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.686Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/posts/mlapis-maker.html</loc>
-    <lastmod>2026-11-21T06:12:40.067Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.685Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/pages/resources.html</loc>
-    <lastmod>2026-11-21T06:12:40.053Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.670Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/pages/interviews.html</loc>
-    <lastmod>2026-11-21T06:12:40.053Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.670Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/pages/talksseminarsworkshops.html</loc>
-    <lastmod>2026-11-21T06:12:40.053Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.670Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/pages/authoring.html</loc>
-    <lastmod>2026-11-21T06:12:40.053Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.670Z</lastmod>
   </url>
   <url>
     <loc>https://sayak.dev/index.html</loc>
-    <lastmod>2026-11-21T06:12:40.052Z</lastmod>
+    <lastmod>2026-11-30T02:42:49.670Z</lastmod>
   </url>
 </urlset>
