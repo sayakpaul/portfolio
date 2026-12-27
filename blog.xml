@@ -10,7 +10,359 @@
 <atom:link href="https://sayak.dev/blog.xml" rel="self" type="application/rss+xml"/>
 <description>Personal site of Sayak Paul.</description>
 <generator>quarto-1.11.10</generator>
-<lastBuildDate>Wed, 07 Oct 2026 00:00:00 GMT</lastBuildDate>
+<lastBuildDate>Sun, 27 Dec 2026 00:00:00 GMT</lastBuildDate>
+<item>
+  <title>Simple Optimizations for Ideogram 4.6 on B200</title>
+  <link>https://sayak.dev/posts/ideogram46-b200.html</link>
+  <description><![CDATA[ 
+
+
+
+
+
+
+<p>Over the past few days, the generative media community has welcomed <a href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev">Ideogram 4.6</a>, a beast of an open model, from Ideogram. Within just a few days of its release, it has become quite popular, judging by the number of downloads and fine-tunes.</p>
+<blockquote class="twitter-tweet blockquote" data-align="center" data-dnt="true">
+  <a href="https://twitter.com/ideogram_ai/status/2130708995627507861">View @ideogram_ai’s post on X</a>
+</blockquote>
+<script async="" src="https://platform.twitter.com/widgets.js"></script>
+
+<p>While the model runs reasonably well using <a href="https://huggingface.co/docs/diffusers/main/en/api/pipelines/ideogram4_6">Diffusers</a>, it has room for further optimization. So, we took Astra 6.3 on a ride to optimize it further on a single B200 GPU without any compromise on the visual quality. With this optimization recipe, we achieved up to a <strong>2.5x speedup</strong>.</p>
+<p>This post discusses our approach behind the process and some interesting optimization opportunities we found during the process. One can reproduce the benchmarks and run them on HF Jobs following the code from this repository: <a href="https://github.com/sayakpaul/ideogram46-b200">sayakpaul/ideogram46-b200</a>.</p>
+<section id="the-setup" class="level2">
+<h2 class="anchored" data-anchor-id="the-setup">The setup</h2>
+<p>We have delivered similar optimization projects in the past, for example:</p>
+<ul>
+<li><a href="https://github.com/sayakpaul/ideogram46-b200">Accelerating Generative AI Part III: Diffusion, Fast</a></li>
+<li><a href="https://pytorch.org/blog/presenting-flux-fast-making-flux-go-brrr-on-h100s/">Presenting Flux Fast: Making Flux go brrr on H100s</a></li>
+<li><a href="https://pytorch.org/blog/faster-diffusion-on-blackwell-mxfp8-and-nvfp4-with-diffusers-and-torchao/">Faster Diffusion on Blackwell: MXFP8 and NVFP4 with Diffusers and TorchAO</a></li>
+</ul>
+<p>Therefore, instead of starting entirely from scratch, we decided to instruct Astra 6.3 accordingly, based on this experience. Summarizing these instructions:</p>
+<ul>
+<li>Treat <code>torch.compile</code> as the golden baseline.
+<ul>
+<li>Tune compilation parameters as needed.</li>
+<li>Fix recompilation triggers if they lead to speedups in an end-to-end manner.</li>
+<li>Compilation should always reset the <code>torch.compiler</code> and start with a fresh inductor cache.</li>
+</ul></li>
+<li>Profile the pipeline end-to-end to identify hotspots.</li>
+<li>Only remove CPU&lt;&gt;GPU syncs when they deliver significant end-to-end speedups.</li>
+<li>Keep intrusive code changes to Diffusers to a bare minimum.</li>
+<li>Custom kernel development and integration only when they deliver meaningful speedups.
+<ul>
+<li>Custom kernel development should be driven by the identified hotspots and inductor-generated code from <code>torch.compile</code>.</li>
+</ul></li>
+<li>Benchmarking should always use warmups to reduce variance.</li>
+</ul>
+<p>Furthermore, to not overfit on a single specific workload, we instructed Astra 6.3 to benchmark the combinations on different workloads. We kept quantization out of the iterations to keep the scope narrow.</p>
+<p>Find the full trace here: <a href="https://huggingface.co/datasets/sayakpaul/ideogram46-b200-traces">sayakpaul/ideogram46-b200-traces</a>.</p>
+</section>
+<section id="results" class="level2">
+<h2 class="anchored" data-anchor-id="results">Results</h2>
+<p>After a round of back-and-forth, we settled on the following recipe:</p>
+<ul>
+<li><p>Regional compilation where we only compile the <a href="https://github.com/huggingface/diffusers/blob/0fe91f0368fa636e43701120873fd4270a2e0915/src/diffusers/models/transformers/transformer_ideogram4_6.py#L325">repeated transformer blocks</a> of the denoiser (<code>Ideogram46Transformer2DModel</code>). The exact compilation flags can be found <a href="https://github.com/sayakpaul/ideogram46-b200/blob/5867ef9fcbbb5ab861ac47568a9840c666b71aa2/optimize.py#L93-L97">here</a>. You can learn more about regional compilation <a href="https://docs.pytorch.org/tutorials/recipes/regional_compilation.html">here</a>.</p></li>
+<li><p>Tuning the decoder and its compilation flags. More specifically,</p>
+<ul>
+<li>The attention and spatial tensors were changed to <code>[batch * groups, channels per group, pixels]</code> before they were presented to the Inductor. This helped decoder group norms share one shared compilation graph.</li>
+<li>Ensuring the outputs of the mid-block attention were contiguous.</li>
+</ul>
+<p>These optimizations can be found <a href="https://github.com/sayakpaul/ideogram46-b200/blob/5867ef9fcbbb5ab861ac47568a9840c666b71aa2/optimize.py#L100-L104">here</a>. Don’t worry if these details aren’t fully clear yet. We’ll go into their details in a moment.</p></li>
+<li><p>Using Flash-Attention 4 on the denoiser.</p></li>
+</ul>
+<p>The table below presents the effects of these optimizations:</p>
+<div class="table-responsive">
+<table class="caption-top table">
+<colgroup>
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+<col style="width: 14%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;"><strong>Workload</strong></th>
+<th style="text-align: right;"><strong>Images</strong></th>
+<th style="text-align: right;"><strong>Original</strong></th>
+<th style="text-align: right;"><strong>Compiled</strong></th>
+<th style="text-align: right;"><strong>+ Decoder tuning</strong></th>
+<th style="text-align: right;"><strong>+ FlashAttention-4</strong></th>
+<th style="text-align: right;"><strong>Speedup</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">512×512</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0.534</td>
+<td style="text-align: right;">0.314</td>
+<td style="text-align: right;"><strong>0.286</strong></td>
+<td style="text-align: right;">0.296</td>
+<td style="text-align: right;">1.81×</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">512×512</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1.663</td>
+<td style="text-align: right;"><strong>0.943</strong></td>
+<td style="text-align: right;">0.952</td>
+<td style="text-align: right;">0.959</td>
+<td style="text-align: right;">1.74×</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1024×1024</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1.900</td>
+<td style="text-align: right;">1.229</td>
+<td style="text-align: right;">1.232</td>
+<td style="text-align: right;"><strong>1.028</strong></td>
+<td style="text-align: right;">1.85×</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1024×1024, same prompt</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">3.708</td>
+<td style="text-align: right;">2.366</td>
+<td style="text-align: right;">2.252</td>
+<td style="text-align: right;"><strong>1.933</strong></td>
+<td style="text-align: right;">1.92×</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1024×1024, different prompt lengths</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">4.891</td>
+<td style="text-align: right;">3.455</td>
+<td style="text-align: right;">3.396</td>
+<td style="text-align: right;"><strong>1.948</strong></td>
+<td style="text-align: right;">2.51×</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">1536×1024</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">3.056</td>
+<td style="text-align: right;">2.061</td>
+<td style="text-align: right;">1.981</td>
+<td style="text-align: right;"><strong>1.542</strong></td>
+<td style="text-align: right;">1.98×</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">2048×2048</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">11.011</td>
+<td style="text-align: right;">8.559</td>
+<td style="text-align: right;">8.293</td>
+<td style="text-align: right;"><strong>4.747</strong></td>
+<td style="text-align: right;">2.32×</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">768×512, guidance 1.5</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1.402</td>
+<td style="text-align: right;">0.802</td>
+<td style="text-align: right;">0.866</td>
+<td style="text-align: right;"><strong>0.769</strong></td>
+<td style="text-align: right;">1.82×</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">1024×1024, image edit</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2.656</td>
+<td style="text-align: right;">1.814</td>
+<td style="text-align: right;">2.048</td>
+<td style="text-align: right;"><strong>1.512</strong></td>
+<td style="text-align: right;">1.76×</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">768×768, one edit and one new image</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">3.717</td>
+<td style="text-align: right;">2.504</td>
+<td style="text-align: right;">2.472</td>
+<td style="text-align: right;"><strong>1.545</strong></td>
+<td style="text-align: right;">2.41×</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Below is a comparison between the visual outputs with different optimization knobs added:</p>
+<p><a href="https://huggingface.co/datasets/sayakpaul/ideogram46-optims/resolve/main/ideogram46-b200-comparison.png" class="lightbox" data-gallery="quarto-lightbox-gallery-1"><img src="https://huggingface.co/datasets/sayakpaul/ideogram46-optims/resolve/main/ideogram46-b200-comparison.png" class="img-fluid" alt="Four nearly identical North Sea sailboat posters. Generation took 1.900 s originally, 1.229 s with compilation, 1.232 s with decoder tuning, and 1.028 s with FlashAttention-4."></a></p>
+<section id="details-on-the-decoder-related-optimizations" class="level3">
+<h3 class="anchored" data-anchor-id="details-on-the-decoder-related-optimizations">Details on the decoder-related optimizations</h3>
+<p>During the profiling rounds, we found out that the decoder was spending a non-trivial amount of time that could be further optimized. While the denoiser accounts for most of the inference time, the VAE decoder also presents an opportunity for optimization, particularly at higher resolutions where it operates on increasingly large feature maps.</p>
+<p>We focused on two things here.</p>
+<section id="selectively-compiling-groupnorm" class="level4">
+<h4 class="anchored" data-anchor-id="selectively-compiling-groupnorm">Selectively compiling <code>GroupNorm</code></h4>
+<p>Instead of compiling the entire VAE decoder, we selectively compiled its <code>GroupNorm</code> layers. The challenge is that these layers operate on tensors with different ranks, channel counts, spatial dimensions, and memory layouts, which can trigger recompilations.</p>
+<p>To address this, we reshaped every input into a common three-dimensional representation:</p>
+<p><code>[batch_size * num_groups, channels_per_group, spatial_size]</code></p>
+<p>We then expressed GroupNorm using standard PyTorch primitives:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><span class="at" style="color: #657422;
+background-color: null;
+font-style: inherit;">@torch.compile</span>(fullgraph<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">True</span>, dynamic<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">True</span>)</span>
+<span id="cb1-2"><span class="kw" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">def</span> grouped_norm(groups, weight, bias, eps):</span>
+<span id="cb1-3">    variance, mean <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> torch.var_mean(</span>
+<span id="cb1-4">        groups.<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">float</span>(), dim<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span>(<span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>, <span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">2</span>), correction<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">0</span>, keepdim<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">True</span></span>
+<span id="cb1-5">    )</span>
+<span id="cb1-6">    normalized <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> (groups.<span class="bu" style="color: null;
+background-color: null;
+font-style: inherit;">float</span>() <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span> mean) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">*</span> torch.rsqrt(variance <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span> eps)</span>
+<span id="cb1-7">    output <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> normalized <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">*</span> weight.unsqueeze(<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">+</span> bias.unsqueeze(<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">-</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>)</span>
+<span id="cb1-8">    <span class="cf" style="color: #003B4F;
+background-color: null;
+font-weight: bold;
+font-style: inherit;">return</span> output.to(groups.dtype)</span></code></pre></div></div>
+<p>This allows <code>TorchInductor</code> to reuse a single dynamic graph across the decoder’s <code>GroupNorm</code> layers and fuse the pointwise operations. We perform the normalization and affine transformation in FP32 for numerical stability and cast the result back to BF16.</p>
+</section>
+<section id="optimizing-the-memory-layout" class="level4">
+<h4 class="anchored" data-anchor-id="optimizing-the-memory-layout">Optimizing the memory layout</h4>
+<p>Another surprisingly effective optimization was making the output of the decoder’s mid-block attention contiguous before upsampling. This ensures that the residual stream and normalization outputs share a consistent memory layout, avoiding repeated layout conversions as the feature maps grow in spatial resolution.</p>
+<p>We benchmarked this in isolation on a B200, with a batch size of two at 1024×1024 resolution. This single layout change yielded the following results with compiled GroupNorm already enabled. It enabled a <strong>1.47× speedup</strong> in decoding.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th><strong>Configuration</strong></th>
+<th><strong>Median decoding latency</strong></th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Original layout</td>
+<td>110.8 ms</td>
+</tr>
+<tr class="even">
+<td>Contiguous layout</td>
+<td>75.1 ms</td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+</section>
+<section id="other-optimizations-tried" class="level2">
+<h2 class="anchored" data-anchor-id="other-optimizations-tried">Other optimizations tried</h2>
+<section id="custom-kernels" class="level3">
+<h3 class="anchored" data-anchor-id="custom-kernels">Custom kernels</h3>
+<p>Astra was particularly instructed to look at the Inductor-generated code emitted during <code>torch.compile</code> to identify further opportunities for optimization. There were two major ones.</p>
+<p>The denoiser <a href="https://github.com/huggingface/diffusers/blob/0fe91f0368fa636e43701120873fd4270a2e0915/src/diffusers/models/transformers/transformer_ideogram4_6.py#L113-L114">uses RMSNorm</a> for normalizing the QK projections and <a href="https://github.com/huggingface/diffusers/blob/0fe91f0368fa636e43701120873fd4270a2e0915/src/diffusers/models/transformers/transformer_ideogram4_6.py#L120-L121">uses RoPE</a>. While <code>torch.compile</code> already fused QK-RMSNorm and RoPE, inspecting the generated Triton code revealed opportunities to eliminate redundant memory accesses and computation. Astra wrote a specialized Triton kernel that normalizes each attention head once, keeps the normalized values in registers, and computes both halves of the rotary embedding together.</p>
+<p>It then experimented with fusing the gate and up projections of <a href="https://github.com/huggingface/diffusers/blob/0fe91f0368fa636e43701120873fd4270a2e0915/src/diffusers/models/transformers/transformer_ideogram4_6.py#L178">SwiGLU</a>, along with the SiLU activation and elementwise multiplication, into a single Triton kernel. The idea was to exploit the shared input between the two projections and avoid materializing large intermediate tensors by performing the gated activation directly in the GEMM epilogue.</p>
+<p>While both of these kernels showed promise in isolated benchmarks, their gains were marginal in our end-to-end benchmarks and we decided to not include them in the recipe.</p>
+</section>
+<section id="syncs" class="level3">
+<h3 class="anchored" data-anchor-id="syncs">Syncs</h3>
+<p>We eliminated a bunch of syncs from the pipeline implementation (<code>Ideogram46Pipeline</code>) and the <code>forward()</code> of the denoiser (<code>Ideogram46Transformer2DModel</code>). But they didn’t have any meaningful contribution to the speedups, either.</p>
+<p>Then, the <code>hidden_states</code> provided to <code>Ideogram46Transformer2DModel</code> <a href="https://github.com/huggingface/diffusers/blob/0fe91f0368fa636e43701120873fd4270a2e0915/src/diffusers/pipelines/ideogram4_6/pipeline_ideogram4_6.py#L852">comes padded</a> from the pipeline. Inside the denoiser <code>forward</code>, we <a href="https://github.com/huggingface/diffusers/blob/0fe91f0368fa636e43701120873fd4270a2e0915/src/diffusers/models/transformers/transformer_ideogram4_6.py#L462-L463">have</a>:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1">hidden_states <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> hidden_states <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">*</span> output_image_mask</span>
+<span id="cb2-2">hidden_states <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">self</span>.input_proj(hidden_states) <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">*</span> output_image_mas</span></code></pre></div></div>
+<p>We tried:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1">image <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">self</span>.input_proj(hidden_states[:, cond_length:])</span>
+<span id="cb3-2">hidden_states <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> torch.cat((text, image), dim<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>)</span></code></pre></div></div>
+<p>This avoids projecting text and reference tokens and eliminates the two mask multiplications. We also tried projecting first and slicing afterward:</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4" style="background: #f1f3f5;"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1">image <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> <span class="va" style="color: #111111;
+background-color: null;
+font-style: inherit;">self</span>.input_proj(hidden_states)[:, cond_length:]</span>
+<span id="cb4-2">hidden_states <span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span> torch.cat((text, image), dim<span class="op" style="color: #5E5E5E;
+background-color: null;
+font-style: inherit;">=</span><span class="dv" style="color: #AD0000;
+background-color: null;
+font-style: inherit;">1</span>)</span></code></pre></div></div>
+<p>Neither delivered meaningful end-to-end gains.</p>
+</section>
+</section>
+<section id="call-to-action" class="level2">
+<h2 class="anchored" data-anchor-id="call-to-action">Call to action</h2>
+<p>First, we encourage readers to execute the benchmarks on their preferred platform using the accompanying repository: <a href="https://github.com/sayakpaul/ideogram46-b200">sayakpaul/ideogram46-b200</a>. If you found out some specific optimizations that worked better for your platform, open an issue to discuss that.</p>
+<p>As one can notice, this optimization process was not entirely agent-automated. We used our experience, intervened as needed, and carefully reviewed the benchmarks to ensure the process met our expectations and was accurate.</p>
+<p>We turned this whole encounter into a reusable skill that the community could use to optimize any Diffusers pipeline on a GPU of their choice across different workloads. This skill is available here: <a href="https://github.com/sayakpaul/optimize-diffusers-skill/">sayakpaul/optimize-diffusers-skill</a>. We encourage the community to use this skill and report their favorite optimized implementations on the <a href="https://github.com/huggingface/diffusers">Diffusers GitHub repo</a>.</p>
+
+
+</section>
+
+ ]]></description>
+  <category>diffusion</category>
+  <category>diffusers</category>
+  <category>optimization</category>
+  <guid>https://sayak.dev/posts/ideogram46-b200.html</guid>
+  <pubDate>Sun, 27 Dec 2026 00:00:00 GMT</pubDate>
+  <media:content url="https://huggingface.co/datasets/sayakpaul/ideogram46-optims/resolve/main/ideogram46-b200-latency.gif" medium="image" type="image/gif"/>
+</item>
 <item>
   <title>KV Caching in Flow Models</title>
   <link>https://sayak.dev/posts/kv-flow.html</link>
